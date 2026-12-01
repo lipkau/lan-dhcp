@@ -64,10 +64,14 @@ that doesn't exist, has no IPv4 address, or is loopback. dnsmasq starts as root 
 `ghcr.io/lipkau/lan-dhcp` for `linux/amd64` and `linux/arm64`, with dnsmasq 2.93 built from the
 [upstream release](https://thekelleys.org.uk/dnsmasq/) with a verified checksum.
 
-| Tag                           | Meaning                                                   |
-| ----------------------------- | --------------------------------------------------------- |
-| `1.0.0`, `1.0`, `1`, `latest` | Releases. The Home Assistant app pulls the exact version. |
-| `main`                        | The newest build of the main branch, for testing.         |
+| Tags                             | Meaning                                                           |
+| -------------------------------- | ----------------------------------------------------------------- |
+| `v1.0.0`, `1.0.0`, `1.0`, `1`    | Releases. The Home Assistant app pulls the exact numeric version. |
+| `main`, `latest`, `sha-<commit>` | Successful builds of the main branch.                             |
+| `pr-<number>`, `sha-<commit>`    | Pull request previews.                                            |
+
+Preview images are eligible for deletion seven days after publication. The next successful
+daily cleanup removes them, including previews whose tag has moved to a newer build.
 
 ## Changelog
 
