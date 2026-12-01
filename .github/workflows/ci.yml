@@ -88,16 +88,19 @@ jobs:
     name: Image
     needs: [checks, app, test]
     runs-on: ubuntu-latest
+    concurrency:
+      group: ${{ github.event_name == 'pull_request' && github.run_id || 'ghcr-publish' }}
+      queue: max
     permissions:
       contents: read
       packages: write
     steps:
       # The Home Assistant app runs on aarch64 (the Yellow), the NAS spare on amd64.
-      - uses: lipkau/gh-tools/actions/container-image@e3ed36df3d68c66d7ebf27f5ab0d3b0a7cf45af3 # container-image/v1.0.0
+      - uses: lipkau/gh-tools/actions/container-image@921da4ce45fe4c7523673815d14b6fd04372d19c # container-image/v2.0.1
         with:
           context: lan_dhcp
           platforms: linux/amd64,linux/arm64
-          latest: release
+          latest: main
 
   # A push to main that changes the app releases it: release.sh bumps the version and the changelog,
   # and this job pushes that commit and its v<version> tag, whose CI run publishes the image. It pushes
