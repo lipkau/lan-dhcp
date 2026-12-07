@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Update alpine docker tag to v3.25.0 (#14)
+
 ## 1.1.0
 
 - Shows the serving interface and active leases on a read-only Home Assistant Ingress page for administrators.
