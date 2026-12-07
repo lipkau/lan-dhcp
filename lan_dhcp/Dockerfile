@@ -3,7 +3,7 @@
 ARG DNSMASQ_VERSION=2.93
 ARG DNSMASQ_SHA256=cc967771abdafeb43d10db18932d6b59fd4bed2c69c22acf8cb96aff6920d55f
 
-FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS build
+FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS build
 ARG DNSMASQ_VERSION
 ARG DNSMASQ_SHA256
 # bld/get-version needs GNU sort to read the version from the tarball's VERSION file.
@@ -23,7 +23,7 @@ ARG TARGETOS TARGETARCH
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
   go build -trimpath -ldflags="-s -w" -o /out/lan-dhcp-status .
 
-FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 ARG DNSMASQ_VERSION
 LABEL org.opencontainers.image.title="lan-dhcp" \
   org.opencontainers.image.description="dnsmasq ${DNSMASQ_VERSION} DHCPv4 server and lease DNS, configured from /config" \
