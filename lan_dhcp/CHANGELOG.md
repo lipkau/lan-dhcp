@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2
+
+- Update golang docker tag to v1.27.5 (#15)
+
 ## 1.1.1
 
 - Update alpine docker tag to v3.25.0 (#14)
