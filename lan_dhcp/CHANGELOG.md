@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3
+
+- Update golang:1.27.5-alpine docker digest to 116c17d (#17)
+
 ## 1.1.2
 
 - Update golang docker tag to v1.27.5 (#15)
