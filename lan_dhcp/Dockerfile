@@ -16,7 +16,7 @@ RUN wget -q -O dnsmasq.tar.gz "https://thekelleys.org.uk/dnsmasq/dnsmasq-${DNSMA
   && strip src/dnsmasq \
   && src/dnsmasq --version | grep -q "^Dnsmasq version ${DNSMASQ_VERSION} "
 
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d AS status
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS status
 WORKDIR /status
 COPY status/ .
 ARG TARGETOS TARGETARCH
