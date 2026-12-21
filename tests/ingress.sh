@@ -115,5 +115,11 @@ docker run -d --name "$tcp_mock" --network "$server" --ip 172.30.32.2 \
     --mount "type=bind,src=$work/api,dst=/api,readonly" \
     python:3.15-alpine@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd \
     python3 -m http.server 80 --directory /api >/dev/null
+# The app exits on its first failed Supervisor call, so the mock must listen before the app starts.
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    ! docker exec "$tcp_mock" wget -q -T 1 -O /dev/null http://127.0.0.1/info || break
+    sleep 1
+done
+docker exec "$tcp_mock" wget -q -T 1 -O /dev/null http://127.0.0.1/info
 start_app -e SUPERVISOR_TOKEN=test-token
 check_page docker exec "$tcp_mock" wget -q -T 2 -O - "$url"
