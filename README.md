@@ -64,9 +64,8 @@ The image works with a read-only root filesystem.
 
 ## Image
 
-`ghcr.io/lipkau/lan-dhcp` for `linux/amd64` and `linux/arm64`, with dnsmasq built from the
-[upstream release](https://thekelleys.org.uk/dnsmasq/) that `DNSMASQ_VERSION` in `lan_dhcp/Dockerfile` names, with a
-verified checksum.
+`ghcr.io/lipkau/lan-dhcp` for `linux/amd64` and `linux/arm64`.
+It contains dnsmasq, built from the [upstream release](https://thekelleys.org.uk/dnsmasq/) that `DNSMASQ_VERSION` in `lan_dhcp/Dockerfile` names, after the build has verified its author's signature.
 
 | Tags                             | Meaning                                                           |
 | -------------------------------- | ----------------------------------------------------------------- |

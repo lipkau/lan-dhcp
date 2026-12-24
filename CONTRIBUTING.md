@@ -69,11 +69,15 @@ The secret is the private half of a deploy key with write access, and the `main`
 
 ## Update dnsmasq
 
-Renovate keeps the Alpine base image and the actions current. dnsmasq is updated by hand:
+Renovate opens a pull request for each new release on <https://thekelleys.org.uk/dnsmasq/>, including security fixes such as `2.92rel2`.
+It never merges one on its own:
 
-1. Download the new tarball and its signature from <https://thekelleys.org.uk/dnsmasq/>, and verify the signature
-   against Simon Kelley's key (`D6EA CBD6 EE46 B834 248D 1112 15CD DA6A E191 35A2`).
-2. Set `DNSMASQ_VERSION` and `DNSMASQ_SHA256` in `lan_dhcp/Dockerfile` together. The merge releases it.
+1. Read the [changelog](https://thekelleys.org.uk/dnsmasq/CHANGELOG), above all for changes to DHCP and to options you use.
+2. If users have to change their configuration, replace the `release:patch` label with `release:major`.
+3. Merge it once CI passes. The merge releases it.
+
+The image build checks the tarball's signature against `lan_dhcp/dnsmasq-signing-key.asc`, Simon Kelley's key (`D6EA CBD6 EE46 B834 248D 1112 15CD DA6A E191 35A2`), and fails if another key signed it.
+Replace that file only after you confirm a new key through a source other than the download site.
 
 ## Icon and logo
 

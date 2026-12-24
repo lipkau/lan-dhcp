@@ -1,16 +1,19 @@
 # dnsmasq built from the upstream release tarball. The image holds no configuration: ../README.md
-# describes the /config and /data contract. Bump DNSMASQ_VERSION and DNSMASQ_SHA256 together.
+# describes the /config and /data contract.
+# renovate: datasource=custom.dnsmasq depName=dnsmasq
 ARG DNSMASQ_VERSION=2.93
-ARG DNSMASQ_SHA256=cc967771abdafeb43d10db18932d6b59fd4bed2c69c22acf8cb96aff6920d55f
 
 FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS build
 ARG DNSMASQ_VERSION
-ARG DNSMASQ_SHA256
 # bld/get-version needs GNU sort to read the version from the tarball's VERSION file.
-RUN apk add --no-cache build-base coreutils linux-headers
+RUN apk add --no-cache build-base coreutils gpg gpgv linux-headers
 WORKDIR /src
+# The only key trusted to sign a release: dnsmasq's author, D6EACBD6EE46B834248D111215CDDA6AE19135A2.
+COPY dnsmasq-signing-key.asc /tmp/
 RUN wget -q -O dnsmasq.tar.gz "https://thekelleys.org.uk/dnsmasq/dnsmasq-${DNSMASQ_VERSION}.tar.gz" \
-  && echo "${DNSMASQ_SHA256}  dnsmasq.tar.gz" | sha256sum -c - \
+  && wget -q -O dnsmasq.tar.gz.asc "https://thekelleys.org.uk/dnsmasq/dnsmasq-${DNSMASQ_VERSION}.tar.gz.asc" \
+  && gpg --dearmor -o /tmp/dnsmasq-signing-key.gpg /tmp/dnsmasq-signing-key.asc \
+  && gpgv --keyring /tmp/dnsmasq-signing-key.gpg dnsmasq.tar.gz.asc dnsmasq.tar.gz \
   && tar -xzf dnsmasq.tar.gz --strip-components=1 \
   && make -j"$(nproc)" \
   && strip src/dnsmasq \

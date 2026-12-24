@@ -1,4 +1,33 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>lipkau/gh-tools//renovate/default", "github>lipkau/gh-tools//renovate/container-release"]
+  "extends": ["github>lipkau/gh-tools//renovate/default", "github>lipkau/gh-tools//renovate/container-release"],
+  "customDatasources": {
+    "dnsmasq": {
+      "description": "dnsmasq's download page is the only place its author announces releases. A security fix for an older release is named like 2.92rel2",
+      "defaultRegistryUrlTemplate": "https://thekelleys.org.uk/dnsmasq/",
+      "format": "html"
+    }
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The dnsmasq release the image is built from",
+      "managerFilePatterns": ["/^lan_dhcp/Dockerfile$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nARG \\w+_VERSION=(?<currentValue>\\S+)"
+      ],
+      "extractVersionTemplate": "^dnsmasq-(?<version>\\d+\\.\\d+(?:rel\\d+)?)\\.tar\\.gz$",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)(?:rel(?<patch>\\d+))?$"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "A new DHCP server waits for a review of its changelog. The download page gives Renovate no release date, so it would hold the update forever for a waiting period",
+      "matchDatasources": ["custom.dnsmasq"],
+      "minimumReleaseAge": "0 days",
+      "automerge": false,
+      "addLabels": ["release:patch"],
+      "changelogUrl": "https://thekelleys.org.uk/dnsmasq/CHANGELOG"
+    }
+  ]
 }
