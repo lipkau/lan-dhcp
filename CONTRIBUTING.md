@@ -14,7 +14,7 @@ Issues and pull requests are welcome. For a larger change, open an issue first s
 
 ## Develop and test
 
-You need Docker, Node.js (the version in `.nvmrc`) and [ShellCheck](https://www.shellcheck.net/). Use Go 1.27 or later to work on the Ingress page.
+You need Docker, Node.js (the version in `.nvmrc`) and [ShellCheck](https://www.shellcheck.net/). Use Go (the version in `lan_dhcp/status/go.mod`) to work on the Ingress page.
 
 ```sh
 npm ci
