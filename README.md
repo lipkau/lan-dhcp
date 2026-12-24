@@ -61,8 +61,9 @@ that doesn't exist, has no IPv4 address, or is loopback. dnsmasq starts as root 
 
 ## Image
 
-`ghcr.io/lipkau/lan-dhcp` for `linux/amd64` and `linux/arm64`, with dnsmasq 2.93 built from the
-[upstream release](https://thekelleys.org.uk/dnsmasq/) with a verified checksum.
+`ghcr.io/lipkau/lan-dhcp` for `linux/amd64` and `linux/arm64`, with dnsmasq built from the
+[upstream release](https://thekelleys.org.uk/dnsmasq/) that `DNSMASQ_VERSION` in `lan_dhcp/Dockerfile` names, with a
+verified checksum.
 
 | Tags                             | Meaning                                                           |
 | -------------------------------- | ----------------------------------------------------------------- |
