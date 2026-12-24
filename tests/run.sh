@@ -10,11 +10,12 @@ tests=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 network=lan-dhcp-test-$$
 server=lan-dhcp-test-server-$$
+host=lan-dhcp-test-host-$$
 failed=0
 
 # shellcheck disable=SC2329 # called by the EXIT trap
 cleanup() {
-    docker rm -f "$server" >/dev/null 2>&1 || true
+    docker rm -f "$server" "$host" >/dev/null 2>&1 || true
     docker network rm "$network" >/dev/null 2>&1 || true
     rm -rf "$work"
 }
@@ -59,6 +60,43 @@ expect 1 "loopback" "refuses the loopback interface" \
 expect 1 "does not exist" "fails on a missing interface" \
     --mount "$config" --mount "type=bind,src=$work/empty,dst=/data" -e LAN_INTERFACE=end0
 
+docker network create --subnet 172.31.250.0/24 --gateway 172.31.250.1 "$network" >/dev/null
+
+# A host whose interface gets its address late, as after a power cut: $host owns the network
+# namespace, so the test can take the address away and give it back.
+wait_for_log() {
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        docker logs "$server" >"$work/out" 2>&1
+        ! grep -qF -- "$1" "$work/out" || return 0
+        sleep 1
+    done
+    return 1
+}
+start_without_address() {
+    set --
+    if [ -n "$profile" ]; then set -- --security-opt "apparmor=$profile" --security-opt seccomp=unconfined; fi
+    docker run -d --name "$server" --network "container:$host" --cap-add NET_ADMIN --cap-add NET_RAW --read-only \
+        "$@" --mount "$config" --tmpfs /data:mode=755 -e LAN_INTERFACE=eth0 "$image" >/dev/null
+    wait_for_log "waiting up to 5 minutes"
+}
+docker run -d --name "$host" --network "$network" --ip 172.31.250.3 --cap-add NET_ADMIN --entrypoint sleep \
+    "$image" 300 >/dev/null
+docker exec "$host" ip addr flush dev eth0
+if start_without_address && docker stop "$server" >/dev/null &&
+    [ "$(docker inspect --format '{{.State.ExitCode}}' "$server")" = 0 ]; then
+    pass "stops cleanly while it waits for an address"
+else
+    fail "stops cleanly while it waits for an address"
+fi
+docker rm -f "$server" >/dev/null
+if start_without_address && docker exec "$host" ip addr add 172.31.250.3/24 dev eth0 &&
+    wait_for_log "serving eth0 (172.31.250.3/24 )" && wait_for_log "sockets bound exclusively"; then
+    pass "starts once the interface has an address"
+else
+    fail "starts once the interface has an address"
+fi
+docker rm -f "$server" "$host" >/dev/null
+
 # A DHCP exchange on a private Docker network: the server leases an address to a client,
 # writes the lease to /data, and runs as nobody after binding, with a read-only root filesystem.
 mkdir -p "$work/data"
@@ -70,7 +108,6 @@ chmod 777 "$work/data"
 printf '4102444800 00:00:5e:00:53:02 172.31.250.121 existing *\n1000 00:00:5e:00:53:05 172.31.250.120 stale *\n' |
     docker run --rm -i --mount "type=bind,src=$work/data,dst=/data" --entrypoint tee \
         "$image" /data/dnsmasq.leases >/dev/null
-docker network create --subnet 172.31.250.0/24 --gateway 172.31.250.1 "$network" >/dev/null
 set --
 if [ -n "$profile" ]; then set -- --security-opt "apparmor=$profile" --security-opt seccomp=unconfined; fi
 docker run -d --name "$server" --network "$network" --ip 172.31.250.2 \

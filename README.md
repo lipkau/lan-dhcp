@@ -55,9 +55,12 @@ dhcp-option=option:router,192.168.1.1
 dhcp-option=option:dns-server,192.168.1.1
 ```
 
-Before it starts dnsmasq, the image checks the configuration with `dnsmasq --test`. It also refuses an interface
-that doesn't exist, has no IPv4 address, or is loopback. dnsmasq starts as root to bind UDP port 67, then runs as
-`nobody`. It logs to the container output. The image works with a read-only root filesystem.
+Before it starts dnsmasq, the image checks the configuration with `dnsmasq --test`.
+It also refuses an interface that doesn't exist or is loopback.
+If the interface has no IPv4 address, the image waits up to five minutes for one, then exits with an error.
+dnsmasq starts as root to bind UDP port 67, then runs as `nobody`.
+It logs to the container output.
+The image works with a read-only root filesystem.
 
 ## Image
 

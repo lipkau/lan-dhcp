@@ -46,8 +46,27 @@ dnsmasq --test --conf-file="$config" --interface="$interface" ||
 [ -d "$data" ] || die "$data is missing: mount a writable directory there for $leases"
 [ -e "/sys/class/net/$interface" ] || die "interface $interface does not exist on this host"
 [ "$interface" != lo ] || die "refusing to serve the loopback interface"
-addresses=$(ip -4 -o addr show dev "$interface" | awk '{print $4}' | tr '\n' ' ')
-[ -n "$addresses" ] || die "interface $interface has no IPv4 address"
+
+# After a power cut this host can be up before the switch it is plugged into, and NetworkManager
+# sets even a static address only once the link is up. Exiting at once would leave the network
+# without DHCP until someone starts the server by hand.
+ipv4_addresses() {
+    ip -4 -o addr show dev "$interface" | awk '{print $4}' | tr '\n' ' '
+}
+addresses=$(ipv4_addresses)
+if [ -z "$addresses" ]; then
+    echo "lan-dhcp: interface $interface has no IPv4 address yet; waiting up to 5 minutes for one"
+    # As PID 1, the shell ignores a stop request unless it traps the signal.
+    trap 'exit 0' TERM INT
+    waited=0
+    while [ -z "$addresses" ] && [ "$waited" -lt 300 ]; do
+        sleep 2
+        waited=$((waited + 2))
+        addresses=$(ipv4_addresses)
+    done
+    trap - TERM INT
+fi
+[ -n "$addresses" ] || die "interface $interface still has no IPv4 address after 5 minutes"
 
 # Merge lease seeds, for example the old DHCP server's leases at a cutover or a fresh export
 # at a failover. Expired leases are dropped first: dnsmasq prunes them on start anyway, and a
