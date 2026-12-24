@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.7
+
+- Wait for the interface's IPv4 address after a power cut (#24)
+
 ## 1.1.6
 
 - Update golang:1.27.5-alpine docker digest to 8a75a68 (#20)
