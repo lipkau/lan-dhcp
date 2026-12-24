@@ -19,7 +19,7 @@ jobs:
   # A pull request that changes the app needs one release label (CONTRIBUTING.md#releases).
   release-check:
     name: Classify release changes
-    uses: lipkau/gh-tools/.github/workflows/release-check.yml@5f3d30a3f0ebb5c947840cd4e67ca6da4e0b457a # container-image/v2.4.0
+    uses: lipkau/gh-tools/.github/workflows/release-check.yml@e07da1b823f881065b3785ae18871bc0e4e56f44 # container-image/v2.4.0
     permissions:
       contents: read
       pull-requests: read
@@ -113,7 +113,7 @@ jobs:
       digest: ${{ steps.image.outputs.digest }}
     steps:
       # The Home Assistant app runs on aarch64 (the Yellow), the NAS spare on amd64.
-      - uses: lipkau/gh-tools/actions/container-image@5f3d30a3f0ebb5c947840cd4e67ca6da4e0b457a # container-image/v2.4.0
+      - uses: lipkau/gh-tools/actions/container-image@e07da1b823f881065b3785ae18871bc0e4e56f44 # container-image/v2.4.0
         id: image
         with:
           version: ${{ needs.release-check.outputs.version }}
@@ -125,7 +125,7 @@ jobs:
     name: Release image
     if: github.ref == 'refs/heads/main'
     needs: [release-check, image]
-    uses: lipkau/gh-tools/.github/workflows/release-container.yml@5f3d30a3f0ebb5c947840cd4e67ca6da4e0b457a # container-image/v2.4.0
+    uses: lipkau/gh-tools/.github/workflows/release-container.yml@e07da1b823f881065b3785ae18871bc0e4e56f44 # container-image/v2.4.0
     permissions:
       contents: write
       packages: write
