@@ -12,6 +12,9 @@ conflicting addresses.
 The app therefore doesn't start on its own. It runs only after you start it, and starts on boot only after you turn
 on **Start on boot**. Turn that on once this app is your network's DHCP server.
 
+Give this host a static IPv4 address under **Settings → System → Network**.
+It can't get one from the DHCP server it runs itself.
+
 ## Install
 
 1. Add the repository: **Settings → Apps → App store → ⋮ → Repositories**, enter
@@ -46,7 +49,11 @@ Start the app and open its log. On a good start it shows the interface with its 
 DHCP ranges dnsmasq serves. It stops with a message in the log if:
 
 - `dnsmasq.conf` is missing or fails `dnsmasq --test`,
-- the interface doesn't exist, has no IPv4 address, or is loopback.
+- the interface doesn't exist or is loopback,
+- the interface has no IPv4 address for five minutes.
+
+The five minutes cover a power cut, after which Home Assistant can be up before the switch or router it is plugged into.
+Until the interface has an address, the log says that the app is waiting, and it serves no leases.
 
 Then connect a device and check it gets an address from the expected range.
 
