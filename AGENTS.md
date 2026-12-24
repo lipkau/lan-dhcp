@@ -16,5 +16,5 @@ A Home Assistant app repository and container image that run dnsmasq from a user
 - The container starts as root on purpose; dnsmasq drops to `nobody` after binding UDP 67.
 - Every merge that changes `lan_dhcp/` releases. Never bump `version` or add a `lan_dhcp/CHANGELOG.md` entry in a
   pull request; CI writes both after the merge.
-  Such a pull request needs one `release:*` label, which sets the version, and its title becomes the changelog line
+  Such a pull request needs one `release:*` label, which sets the version, and its title appears in the release notes
   ([releases](CONTRIBUTING.md#releases)).

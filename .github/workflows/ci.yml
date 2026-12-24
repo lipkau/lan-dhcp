@@ -143,9 +143,6 @@ jobs:
     if: github.ref == 'refs/heads/main'
     needs: release
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
     environment: release
     # Every waiting run keeps its place: with one pending slot, a re-run of an older commit would
     # replace, and so drop, the run of a newer one.
@@ -165,14 +162,7 @@ jobs:
         with:
           fetch-depth: 0
           ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
       - name: Write the released version and changelog to main
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           # A newer push to main records this release along with its own.
           main_moved() {

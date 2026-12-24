@@ -21,7 +21,7 @@ npm ci
 npx biome ci                                    # formatting and lint
 shellcheck lan_dhcp/entrypoint.sh tests/*.sh .github/scripts/*.sh
 .github/scripts/check-release.sh                # app version and changelog
-tests/record-release.sh                         # the release script, in throwaway repositories
+tests/record-release.sh                         # the release script, in a throwaway repository
 (cd lan_dhcp/status && go vet ./... && go test ./...)
 docker build -t lan-dhcp:test lan_dhcp
 tests/run.sh lan-dhcp:test
@@ -54,11 +54,11 @@ Changes outside `lan_dhcp/`, such as tests, CI or the README, need no label and 
 After the merge, CI on `main`:
 
 1. builds and tests the image, tags the merge commit `v<version>`, and publishes `ghcr.io/lipkau/lan-dhcp:<version>` and a GitHub release, with [gh-tools' release workflow](https://github.com/lipkau/gh-tools#automatic-container-releases);
-2. then commits `chore(release): <version>` to `main` (the **Record release** job), which sets `version` in `lan_dhcp/config.yaml` and adds the changelog entry.
+2. then commits `chore(release): <version>` to `main` (the **Record release** job), which sets `version` in `lan_dhcp/config.yaml` and adds a changelog entry that links to the GitHub release.
    Home Assistant offers the update from this moment.
 
 So `lan_dhcp/config.yaml` at a release tag still names the version before it.
-The changelog lists each pull request's title without its `fix:` or `feat:` type, so write the title for the person who updates the app.
+The release notes list pull request titles, so write yours for the person who updates the app.
 
 Use squash or merge commits, so CI can find the pull request of each change.
 If a merged pull request blocks the release, correct its label and rerun the newest failed `main` run.
