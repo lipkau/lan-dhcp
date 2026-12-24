@@ -79,7 +79,7 @@ daily cleanup removes them, including previews whose tag has moved to a newer bu
 
 ## Changelog
 
-[`lan_dhcp/CHANGELOG.md`](lan_dhcp/CHANGELOG.md) lists the changes in each release. Home Assistant shows it on the
+[`lan_dhcp/CHANGELOG.md`](lan_dhcp/CHANGELOG.md) links to the notes of each release. Home Assistant shows it on the
 app's **Changelog** tab, so it lives with the app.
 
 ## Contributing

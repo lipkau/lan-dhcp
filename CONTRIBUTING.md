@@ -9,7 +9,7 @@ Issues and pull requests are welcome. For a larger change, open an issue first s
 | `repository.yaml`  | Makes this repository a Home Assistant app repository.                                                                                                     |
 | `lan_dhcp/`        | The app: `config.yaml`, its documentation, changelog, AppArmor profile, icon and logo, option translations, and the image (`Dockerfile`, `entrypoint.sh`). |
 | `lan_dhcp/status/` | The read-only Ingress page and its Go tests.                                                                                                               |
-| `tests/`           | `run.sh` and its fixtures.                                                                                                                                 |
+| `tests/`           | The image tests (`run.sh`, `ingress.sh`), the release script test (`record-release.sh`), and fixtures.                                                     |
 | `.github/`         | CI workflows, the release scripts, Renovate configuration, templates.                                                                                      |
 
 ## Develop and test
@@ -21,6 +21,7 @@ npm ci
 npx biome ci                                    # formatting and lint
 shellcheck lan_dhcp/entrypoint.sh tests/*.sh .github/scripts/*.sh
 .github/scripts/check-release.sh                # app version and changelog
+tests/record-release.sh                         # the release script, in a throwaway repository
 (cd lan_dhcp/status && go vet ./... && go test ./...)
 docker build -t lan-dhcp:test lan_dhcp
 tests/run.sh lan-dhcp:test
@@ -36,38 +37,35 @@ The `CI result` job must pass before a merge.
 
 ## Releases
 
-Every merge to `main` that changes the app (anything in `lan_dhcp/` apart from its changelog) releases it. Don't
-bump the version or write a changelog entry in the pull request. After the merge, CI's **Release** job:
+Every merge to `main` that changes the app (anything in `lan_dhcp/` apart from its changelog) releases it.
+Don't bump the version or write a changelog entry in the pull request.
+A pull request that changes the app needs exactly one label, or CI fails:
 
-1. bumps `version` in `lan_dhcp/config.yaml` and adds a `## <version>` entry to `lan_dhcp/CHANGELOG.md` with a line
-   for each change since the last release;
-2. checks both as CI would, commits them to `main` as `chore(release): <version>` and tags the commit `v<version>`;
-3. and the tag's CI run publishes `ghcr.io/lipkau/lan-dhcp:<version>`, the image Home Assistant pulls, once its
-   checks pass.
+| Label           | Use it for                                                                           | Release           |
+| --------------- | ------------------------------------------------------------------------------------ | ----------------- |
+| `release:patch` | A compatible fix or maintenance                                                      | `1.4.2` → `1.4.3` |
+| `release:minor` | A compatible feature                                                                 | `1.4.2` → `1.5.0` |
+| `release:major` | A change that makes users change their configuration, or a title with `!` (`feat!:`) | `1.4.2` → `2.0.0` |
 
-The subjects of the changes decide the version, so write them as
-[conventional commits](https://www.conventionalcommits.org/):
+Renovate labels its own updates, and uses `release:review` for one that needs you to pick a level.
+After you change a label, rerun the failed jobs.
+Changes outside `lan_dhcp/`, such as tests, CI or the README, need no label and don't release.
 
-| Subject                                   | Release                  |
-| ----------------------------------------- | ------------------------ |
-| `feat!: …` or any other type with `!`     | major: `1.4.2` → `2.0.0` |
-| `feat: …`                                 | minor: `1.4.2` → `1.5.0` |
-| anything else (`fix:`, `chore(deps):`, …) | patch: `1.4.2` → `1.4.3` |
+After the merge, CI on `main`:
 
-Which subjects count depends on how the pull request is merged:
+1. builds and tests the image, tags the merge commit `v<version>`, and publishes `ghcr.io/lipkau/lan-dhcp:<version>` and a GitHub release, with [gh-tools' release workflow](https://github.com/lipkau/gh-tools#automatic-container-releases);
+2. then commits `chore(release): <version>` to `main` (the **Record release** job), which sets `version` in `lan_dhcp/config.yaml` and adds a changelog entry that links to the GitHub release.
+   Home Assistant offers the update from this moment.
 
-- **Squash merge:** the squash commit's subject. GitHub suggests the pull request title, or the commit's subject for
-  a single commit, and you can edit it when you merge.
-- **Merge commit:** the subject of each merged commit that changed the app. If the merge commit itself made the
-  change, such as a conflict resolution, the pull request title GitHub writes into its message counts instead.
+So `lan_dhcp/config.yaml` at a release tag still names the version before it.
+The release notes list pull request titles, so write yours for the person who updates the app.
 
-The changelog shows each subject without its type, so write it for the person who updates the app. Changes outside
-`lan_dhcp/`, such as tests, CI or the README, don't release.
+Use squash or merge commits, so CI can find the pull request of each change.
+If a merged pull request blocks the release, correct its label and rerun the newest failed `main` run.
+If only **Record release** failed, rerun it; the next push to `main` also catches up.
 
-The job pushes with the `RELEASE_DEPLOY_KEY` secret of the `release` environment, which only `main` may use. The
-secret is the private half of a deploy key with write access, and the `main` ruleset lists that key as a bypass
-actor. A push with the workflow token would start no CI run for the tag. Home Assistant offers the update as soon as
-`main` has the new version; the image follows when the tag's CI run passes, a few minutes later.
+**Record release** pushes with the `RELEASE_DEPLOY_KEY` secret of the `release` environment, which only `main` may use.
+The secret is the private half of a deploy key with write access, and the `main` ruleset lists that key as a bypass actor.
 
 ## Update dnsmasq
 
