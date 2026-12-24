@@ -70,27 +70,63 @@ fi
 
 # Merge lease seeds, for example the old DHCP server's leases at a cutover or a fresh export
 # at a failover. Expired leases are dropped first: dnsmasq prunes them on start anyway, and a
-# stale entry must not hide a seed entry for the same MAC or address. Then only complete seed
-# lines with a future expiry and a MAC and address no live lease holds are added, so a seed
-# never overrides a lease dnsmasq handed out itself.
+# stale entry must not hide a seed entry for the same MAC or address. Then seed entries that have
+# not expired are added if no live lease holds their MAC or address, so a seed never overrides a
+# lease dnsmasq handed out itself. A missing seed entry frees an address its client still uses, so
+# take every line whose expiry, MAC and address are clear, and report the others. A bad line must
+# not keep the network without DHCP.
 touch "$leases" || die "cannot create lease file $leases"
 for seed in /config/dnsmasq.leases.seed "$data/dnsmasq.leases.seed"; do
     [ -f "$seed" ] || continue
     awk -v now="$(date +%s)" -v out="$leases.merge" -v seed="$seed" '
+        function skip(reason) {
+            if (++skipped <= 20) printf "lan-dhcp: skipped line %d of %s: %s\n", FNR, seed, reason
+        }
         FILENAME == ARGV[1] {
             # Lease lines have at least four fields; keep any other line (duid, vendorclass).
             if (NF >= 4 && $1 ~ /^[0-9]+$/ && $1 != 0 && $1 <= now) { expired++; next }
-            if (NF >= 4) { mac[$2] = 1; ip[$3] = 1 }
+            if (NF >= 4) { mac[$2] = 1; ip[$3] = $2 }
             print > out
             next
         }
-        NF == 5 && $1 ~ /^[0-9]+$/ && $1 > now && $2 ~ /^[0-9a-f:]+$/ && length($2) == 17 &&
-            $3 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ && !($2 in mac) && !($3 in ip) {
-            print > out; mac[$2] = 1; ip[$3] = 1; added++
+        { sub(/\r$/, "") }
+        # A copied lease file can hold dnsmasq records that are not leases.
+        NF == 0 || /^[[:space:]]*#/ || $1 ~ /^(duid|vendorclass|agent-info)$/ { next }
+        NF < 3 || NF > 5 { skip("expected 3 to 5 fields, found " NF); next }
+        # Longer numbers overflow in dnsmasq. Expiry 0 is a lease that never expires.
+        $1 !~ /^[0-9]+$/ || length($1) > 18 { skip("invalid expiry"); next }
+        $1 != 0 && $1 <= now { stale++; next }
+        {
+            hw = tolower($2)
+            if (hw !~ /^[0-9a-f][0-9a-f](:[0-9a-f][0-9a-f])+$/ || length(hw) != 17) {
+                skip("invalid MAC address"); next
+            }
+            octets = split($3, octet, ".")
+            for (i = 1; i <= octets; i++)
+                if (octet[i] !~ /^(0|[1-9][0-9]?[0-9]?)$/ || octet[i] > 255) octets = 0
+            if (octets != 4) { skip("invalid IPv4 address"); next }
+
+            if ($3 in ip) {
+                if (ip[$3] != hw) skip("another MAC address already has a lease for " $3)
+                next
+            }
+            if (hw in mac) { skip("its MAC address already has a lease, but not for " $3); next }
+
+            # dnsmasq reads fields, not lines: one that is missing or too long would garble the
+            # next lease. It accepts * for an unknown name or client ID.
+            name = $4 ~ /^[A-Za-z0-9][A-Za-z0-9_.-]*$/ && length($4) <= 255 ? $4 : "*"
+            id = $5 ~ /^[0-9A-Fa-f:]+$/ && length($5) <= 764 ? $5 : "*"
+            print $1, hw, $3, name, id > out
+            mac[hw] = 1; ip[$3] = hw; added++
         }
         END {
             printf "" > out
             printf "lan-dhcp: merged %d leases from %s, dropped %d expired\n", added, seed, expired
+            if (stale) printf "lan-dhcp: ignored %d expired entries in %s\n", stale, seed
+            if (skipped) {
+                printf "lan-dhcp: WARNING: skipped %d lines of %s; ", skipped, seed
+                print "their addresses can be given to other devices"
+            }
         }
     ' "$leases" "$seed" || die "cannot merge lease seed $seed"
     mv "$leases.merge" "$leases" || die "cannot replace lease file $leases"
