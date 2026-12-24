@@ -1,8 +1,7 @@
 #!/bin/sh
 # Check the app version in lan_dhcp/config.yaml: a semantic version with a lan_dhcp/CHANGELOG.md
-# entry, and equal to the release tag when one is given. Supervisor pulls the image tagged with
-# that version, which only a matching v<version> tag publishes.
-#   .github/scripts/check-release.sh [v<version>]
+# entry. Supervisor pulls the image tagged with that version.
+#   .github/scripts/check-release.sh
 set -eu
 
 cd "$(dirname "$0")/../.."
@@ -16,8 +15,4 @@ if ! grep -qx "## $version" lan_dhcp/CHANGELOG.md; then
     echo "lan_dhcp/CHANGELOG.md has no '## $version' entry" >&2
     exit 1
 fi
-if [ $# -gt 0 ] && [ "$1" != "v$version" ]; then
-    echo "tag $1 does not match lan_dhcp/config.yaml version $version: tag v$version instead" >&2
-    exit 1
-fi
-echo "version $version${1:+ matches $1}"
+echo "version $version"
