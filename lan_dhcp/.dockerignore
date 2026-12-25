@@ -1,5 +1,6 @@
-# Allow the entrypoint and status page source into the image build.
+# Allow the entrypoint, the status page source and the dnsmasq signing key into the image build.
 *
 !entrypoint.sh
 !status/
 !status/**
+!dnsmasq-signing-key.asc
