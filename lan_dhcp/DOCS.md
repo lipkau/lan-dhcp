@@ -55,6 +55,11 @@ DHCP ranges dnsmasq serves. It stops with a message in the log if:
 The five minutes cover a power cut, after which Home Assistant can be up before the switch or router it is plugged into.
 Until the interface has an address, the log says that the app is waiting, and it serves no leases.
 
+The app also asks for other DHCP servers, which takes five seconds. If the log says
+`another DHCP server answers on this network`, turn off the server at that address, or stop this app. The app starts
+anyway, so that a stray device can't keep it from serving. It checks only when it starts, and can miss a server that is
+slow to answer or doesn't know this host.
+
 Then connect a device and check it gets an address from the expected range.
 
 ## Leases

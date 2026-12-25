@@ -65,7 +65,7 @@ docker network create --subnet 172.31.250.0/24 --gateway 172.31.250.1 "$network"
 # A host whose interface gets its address late, as after a power cut: $host owns the network
 # namespace, so the test can take the address away and give it back.
 wait_for_log() {
-    for _ in 1 2 3 4 5 6 7 8 9 10; do
+    for _ in $(seq 20); do
         docker logs "$server" >"$work/out" 2>&1
         ! grep -qF -- "$1" "$work/out" || return 0
         sleep 1
@@ -114,7 +114,7 @@ docker run -d --name "$server" --network "$network" --ip 172.31.250.2 \
     --cap-add NET_ADMIN --cap-add NET_RAW --read-only "$@" \
     --mount "$config" --mount "type=bind,src=$work/data,dst=/data" -e LAN_INTERFACE=eth0 \
     "$image" >/dev/null
-for _ in 1 2 3 4 5 6 7 8 9 10; do
+for _ in $(seq 20); do
     docker logs "$server" 2>&1 | grep -q "sockets bound exclusively" && break
     if [ "$(docker inspect --format '{{.State.Running}}' "$server")" = false ]; then
         docker logs "$server" >&2
@@ -158,6 +158,30 @@ if docker top "$server" -eo pid,uid,args >"$work/out" 2>&1 &&
 else
     fail "drops privileges"
 fi
+docker logs "$server" >"$work/out" 2>&1
+if grep -qF "no other DHCP server answered on eth0" "$work/out"; then
+    pass "finds no other DHCP server"
+else
+    fail "finds no other DHCP server"
+fi
+docker exec "$server" cat /data/dnsmasq.leases >"$work/leases-before"
+set --
+if [ -n "$profile" ]; then set -- --security-opt "apparmor=$profile" --security-opt seccomp=unconfined; fi
+docker run -d --name "$host" --network "$network" --cap-add NET_ADMIN --cap-add NET_RAW --read-only "$@" \
+    --mount "$config" --tmpfs /data:mode=755 -e LAN_INTERFACE=eth0 "$image" >/dev/null
+for _ in $(seq 20); do
+    docker logs "$host" >"$work/out" 2>&1
+    ! grep -qF "sockets bound exclusively" "$work/out" || break
+    sleep 1
+done
+if grep -qF "another DHCP server answers on this network: 172.31.250.2;" "$work/out" &&
+    grep -qF "sockets bound exclusively" "$work/out" &&
+    docker exec "$server" cat /data/dnsmasq.leases | cmp - "$work/leases-before"; then
+    pass "warns about another DHCP server, takes no lease from it, and starts"
+else
+    fail "warns about another DHCP server, takes no lease from it, and starts"
+fi
+docker rm -f "$host" >/dev/null
 if [ -n "$profile" ]; then
     server_pid=$(docker inspect --format '{{.State.Pid}}' "$server")
     label=$(sudo cat "/proc/$server_pid/attr/apparmor/current" 2>&1) || true

@@ -58,6 +58,8 @@ dhcp-option=option:dns-server,192.168.1.1
 Before it starts dnsmasq, the image checks the configuration with `dnsmasq --test`.
 It also refuses an interface that doesn't exist or is loopback.
 If the interface has no IPv4 address, the image waits up to five minutes for one, then exits with an error.
+It then broadcasts a DHCP discover and logs a warning for every other DHCP server that answers within five seconds.
+The warning doesn't stop it, and the check takes no lease.
 dnsmasq starts as root to bind UDP port 67, then runs as `nobody`.
 It logs to the container output.
 The image works with a read-only root filesystem.

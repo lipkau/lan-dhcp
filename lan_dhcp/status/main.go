@@ -40,6 +40,16 @@ func main() {
 		fmt.Println(port)
 		return
 	}
+	if len(os.Args) == 3 && os.Args[1] == "dhcp-servers" {
+		servers, err := discoverServers(os.Args[2])
+		if err != nil {
+			log.Fatalf("LAN DHCP status: %v", err)
+		}
+		for _, server := range servers {
+			fmt.Println(server)
+		}
+		return
+	}
 	if len(os.Args) != 3 {
 		log.Fatal("usage: lan-dhcp-status <port> <interface>")
 	}
