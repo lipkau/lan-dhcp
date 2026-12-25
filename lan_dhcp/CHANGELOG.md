@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.8
+
+- [Release notes](https://github.com/lipkau/lan-dhcp/releases/tag/v1.1.8)
+
 ## 1.1.7
 
 - Wait for the interface's IPv4 address after a power cut (#24)
