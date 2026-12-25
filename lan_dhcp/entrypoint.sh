@@ -83,9 +83,11 @@ for seed in /config/dnsmasq.leases.seed "$data/dnsmasq.leases.seed"; do
             if (++skipped <= 20) printf "lan-dhcp: skipped line %d of %s: %s\n", FNR, seed, reason
         }
         FILENAME == ARGV[1] {
-            # Lease lines have at least four fields; keep any other line (duid, vendorclass).
-            if (NF >= 4 && $1 ~ /^[0-9]+$/ && $1 != 0 && $1 <= now) { expired++; next }
-            if (NF >= 4) { mac[$2] = 1; ip[$3] = $2 }
+            # A power cut can cut the last line short. dnsmasq would fill it from the seed entries
+            # added below it, and lose them all.
+            if (NF != ($1 == "duid" ? 2 : $1 ~ /^(vendorclass|agent-info)$/ ? 3 : 5)) { incomplete++; next }
+            if (NF == 5 && $1 ~ /^[0-9]+$/ && $1 != 0 && $1 <= now) { expired++; next }
+            if (NF == 5) { mac[$2] = 1; ip[$3] = $2 }
             print > out
             next
         }
@@ -122,6 +124,7 @@ for seed in /config/dnsmasq.leases.seed "$data/dnsmasq.leases.seed"; do
         END {
             printf "" > out
             printf "lan-dhcp: merged %d leases from %s, dropped %d expired\n", added, seed, expired
+            if (incomplete) printf "lan-dhcp: dropped %d incomplete lines from the lease file\n", incomplete
             if (stale) printf "lan-dhcp: ignored %d expired entries in %s\n", stale, seed
             if (skipped) {
                 printf "lan-dhcp: WARNING: skipped %d lines of %s; ", skipped, seed
