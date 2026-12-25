@@ -67,7 +67,8 @@ If the page is unavailable after startup, check the app log and restart the app 
 
 If a device has no network, look for its address, name or MAC address on the page:
 
-- **It is listed:** it got an address from this server, so look at its connection, the router or DNS next.
+- **It is listed:** its address is reserved, by this server or by a seed from the previous one.
+  Look at its connection, the router or DNS next.
 - **It is missing:** reconnect it, select **Refresh**, then look for its MAC address in the app log.
   If the log doesn't mention it, its request didn't reach this server.
   Phones often use a private MAC address, which differs from the one on their label.
@@ -75,6 +76,7 @@ If a device has no network, look for its address, name or MAC address on the pag
 
 **Lease file last changed** moves when a device gets or renews an address, when a lease ends, and when the app starts.
 If it stays the same while you reconnect devices, the server is probably not handing out addresses.
+A device with a lease that never expires doesn't change it when it reconnects.
 
 dnsmasq keeps its leases in the app's data folder. They survive restarts and updates; uninstalling the app deletes
 them.

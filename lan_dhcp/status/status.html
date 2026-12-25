@@ -72,7 +72,7 @@
       <h2 id="leases">Active leases ({{len .Leases}})</h2>
       <a href="./">Refresh</a>
     </div>
-    <p class="help">A listed device got an address from this server, but may be offline now. If a device is missing, reconnect it, then refresh. If it stays missing, look for its MAC address in the app log.</p>
+    <p class="help">A listed device holds a lease, but may be offline now. If a device is missing, reconnect it, then refresh. If it stays missing, look for its MAC address in the app log.</p>
     {{if .Unreadable}}
     <p class="warning">This list may be incomplete: {{.Unreadable}} {{if eq .Unreadable 1}}line{{else}}lines{{end}} of the lease file could not be read.</p>
     {{end}}
