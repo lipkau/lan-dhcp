@@ -69,8 +69,24 @@ them.
 
 To take over from another DHCP server without handing out addresses its clients still hold, export its leases in
 dnsmasq's lease format to `dnsmasq.leases.seed` in the configuration folder and start the app. On every start it
-drops its expired leases, then adds the seed's entries that expire in the future and whose MAC and address no live
+drops its expired leases, then adds the seed's entries that have not expired and whose MAC and address no live
 lease holds, so a seed never overrides a lease the app handed out. Delete the seed once its leases have expired.
+
+Each line of the seed holds one lease:
+
+```text
+<expiry> <MAC> <IPv4 address> <name> <client ID>
+```
+
+- The expiry is in seconds since 1970; `0` means the lease never expires.
+  Such a lease keeps its address reserved, and every start adds it again until you delete the seed.
+- The MAC uses colons, in upper or lower case.
+- The name and client ID are optional.
+  Without them, or if dnsmasq could not read them, the app keeps the lease and writes `*` in their place.
+
+The app starts even if the seed has lines it cannot use.
+Its log names the first 20 of them with the reason, and ends with a warning that counts them all.
+Check that warning before you rely on a seed: dnsmasq may give the address of a skipped line to another device.
 
 ## AppArmor
 
