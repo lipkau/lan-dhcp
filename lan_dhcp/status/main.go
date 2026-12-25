@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/netip"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -27,7 +28,10 @@ const (
 
 //go:embed status.html
 var statusHTML string
-var statusPage = template.Must(template.New("status").Parse(statusHTML))
+var statusPage = template.Must(template.New("status").Funcs(template.FuncMap{
+	"utc":      formatUTC,
+	"duration": formatDuration,
+}).Parse(statusHTML))
 
 var errUnsupportedSupervisor = errors.New("the lease page requires Supervisor 2026.10.2 or newer")
 
@@ -69,35 +73,68 @@ type lease struct {
 	Address  netip.Addr
 	MAC      string
 	Hostname string
-	Expires  string
+	Expires  time.Time // zero for a lease that never expires
 }
 
-func activeLeases(reader io.Reader, now time.Time) ([]lease, error) {
-	var leases []lease
+// leaseFile is what the lease file holds at one moment.
+type leaseFile struct {
+	Leases     []lease // active IPv4 leases, by address
+	Unreadable int     // lines that are not a lease or another dnsmasq record
+	Changed    time.Time
+}
+
+func parseLeases(reader io.Reader, now time.Time) (leaseFile, error) {
+	var file leaseFile
 	scanner := bufio.NewScanner(reader)
 	for scanner.Scan() {
 		fields := strings.Fields(scanner.Text())
+		if len(fields) == 0 || slices.Contains([]string{"duid", "vendorclass", "agent-info"}, fields[0]) {
+			continue
+		}
 		if len(fields) != 5 {
+			file.Unreadable++
 			continue
 		}
-		expires, err := strconv.ParseInt(fields[0], 10, 64)
-		if err != nil || (expires != 0 && expires <= now.Unix()) {
+		expires, expiresErr := strconv.ParseInt(fields[0], 10, 64)
+		ip, ipErr := netip.ParseAddr(fields[2])
+		if expiresErr != nil || ipErr != nil {
+			file.Unreadable++
 			continue
 		}
-		ip, err := netip.ParseAddr(fields[2])
-		if err != nil || !ip.Is4() {
+		if !ip.Is4() || (expires != 0 && expires <= now.Unix()) {
 			continue
 		}
-		item := lease{Address: ip, MAC: fields[1], Hostname: fields[3], Expires: "Never"}
+		item := lease{Address: ip, MAC: fields[1], Hostname: fields[3]}
 		if item.Hostname == "*" {
 			item.Hostname = ""
 		}
 		if expires != 0 {
-			item.Expires = time.Unix(expires, 0).UTC().Format("2006-01-02 15:04")
+			item.Expires = time.Unix(expires, 0)
 		}
-		leases = append(leases, item)
+		file.Leases = append(file.Leases, item)
 	}
-	return leases, scanner.Err()
+	// dnsmasq writes its newest lease first, and reverses the whole order on every restart.
+	slices.SortFunc(file.Leases, func(a, b lease) int { return a.Address.Compare(b.Address) })
+	return file, scanner.Err()
+}
+
+// The page has no script to show local time, so it pairs each UTC time with a duration.
+func formatUTC(t time.Time) string {
+	return t.UTC().Format("2006-01-02 15:04 UTC")
+}
+
+func formatDuration(d time.Duration) string {
+	minutes := int(d.Minutes())
+	switch {
+	case minutes < 1:
+		return "less than 1 min"
+	case minutes < 60:
+		return fmt.Sprintf("%d min", minutes)
+	case minutes < 48*60:
+		return fmt.Sprintf("%d h %d min", minutes/60, minutes%60)
+	default:
+		return fmt.Sprintf("%d days %d h", minutes/(24*60), minutes/60%24)
+	}
 }
 
 func leaseHandler(iface string, file *os.File) http.Handler {
@@ -122,16 +159,19 @@ func leaseHandler(iface string, file *os.File) http.Handler {
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'self'; form-action 'none'")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 
-		leases, err := readCurrentLeases(file)
+		now := time.Now()
+		leases, err := readCurrentLeases(file, now)
 		if err != nil {
-			http.Error(w, "Could not read the lease file", http.StatusServiceUnavailable)
+			log.Printf("LAN DHCP status: read leases: %v", err)
+			http.Error(w, "Could not read the lease file. The app log has the reason.", http.StatusServiceUnavailable)
 			return
 		}
 		var page bytes.Buffer
 		if err := statusPage.Execute(&page, struct {
 			Interface string
-			Leases    []lease
-		}{iface, leases}); err != nil {
+			Now       time.Time
+			leaseFile
+		}{iface, now, leases}); err != nil {
 			log.Printf("LAN DHCP status: render leases: %v", err)
 			http.Error(w, "Could not display leases", http.StatusInternalServerError)
 			return
@@ -142,26 +182,26 @@ func leaseHandler(iface string, file *os.File) http.Handler {
 	})
 }
 
-func readCurrentLeases(file *os.File) ([]lease, error) {
+func readCurrentLeases(file *os.File, now time.Time) (leaseFile, error) {
 	before, err := file.Stat()
 	if err != nil {
-		return nil, err
+		return leaseFile{}, err
 	}
-	now := time.Now()
 	// A SectionReader gives concurrent requests independent offsets.
-	leases, err := activeLeases(io.NewSectionReader(file, 0, 4<<20), now)
+	leases, err := parseLeases(io.NewSectionReader(file, 0, 4<<20), now)
 	if err != nil {
-		return nil, err
+		return leaseFile{}, err
 	}
 	after, err := file.Stat()
 	if err != nil {
-		return nil, err
+		return leaseFile{}, err
 	}
 	// dnsmasq truncates and rewrites the lease file in place.
 	if before.Size() != after.Size() || !before.ModTime().Equal(after.ModTime()) {
-		return activeLeases(io.NewSectionReader(file, 0, 4<<20), now)
+		leases, err = parseLeases(io.NewSectionReader(file, 0, 4<<20), now)
 	}
-	return leases, nil
+	leases.Changed = after.ModTime()
+	return leases, err
 }
 
 func supervisorPort() (int, error) {

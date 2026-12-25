@@ -13,6 +13,7 @@
       --muted: #465e6a;
       --line: #c9d9df;
       --accent: #066c72;
+      --warning: #a35200;
     }
     @media (prefers-color-scheme: dark) {
       :root {
@@ -22,6 +23,7 @@
         --muted: #b4ccd5;
         --line: #3d5865;
         --accent: #8dd9d9;
+        --warning: #ffb866;
       }
     }
     body {
@@ -35,7 +37,10 @@
     h1, h2, p { margin: 0; }
     h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); letter-spacing: -.03em; }
     h2 { font-size: 1.125rem; }
-    header p, .empty { color: var(--muted); }
+    header p, .help, small { color: var(--muted); }
+    .help { max-width: 48rem; margin-block-end: 1rem; }
+    .warning { border-inline-start: 4px solid var(--warning); padding-inline-start: .75rem; margin-block-end: 1rem; }
+    small { display: block; }
     .section-head {
       display: flex;
       align-items: baseline;
@@ -50,8 +55,8 @@
     th, td { padding: .75rem 1rem; }
     thead { color: var(--muted); }
     tbody tr { border-block-start: 1px solid var(--line); }
-    code, time { white-space: nowrap; }
-    .empty { padding-block: .75rem; }
+    td { vertical-align: top; }
+    code, small, .expires { white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -59,27 +64,33 @@
   <header>
     <h1>LAN DHCP</h1>
     <p>Serving interface <code>{{.Interface}}</code></p>
+    <p>Page loaded: {{utc .Now}}</p>
+    <p>Lease file last changed: {{utc .Changed}}{{if not (.Changed.After .Now)}} ({{duration (.Now.Sub .Changed)}} ago){{end}}</p>
   </header>
   <section aria-labelledby="leases">
     <div class="section-head">
       <h2 id="leases">Active leases ({{len .Leases}})</h2>
       <a href="./">Refresh</a>
     </div>
+    <p class="help">A listed device got an address from this server, but may be offline now. If a device is missing, reconnect it, then refresh. If it stays missing, look for its MAC address in the app log.</p>
+    {{if .Unreadable}}
+    <p class="warning">This list may be incomplete: {{.Unreadable}} {{if eq .Unreadable 1}}line{{else}}lines{{end}} of the lease file could not be read.</p>
+    {{end}}
     {{if .Leases}}
     <div class="table-wrap" role="region" aria-label="Active leases" tabindex="0">
       <table>
         <thead>
-          <tr><th scope="col">IPv4 address</th><th scope="col">Hostname</th><th scope="col">MAC address</th><th scope="col">Expires (UTC)</th></tr>
+          <tr><th scope="col">IPv4 address</th><th scope="col">Hostname</th><th scope="col">MAC address</th><th scope="col">Expires</th></tr>
         </thead>
         <tbody>
         {{range .Leases}}
-          <tr><td><code>{{.Address}}</code></td><td>{{if .Hostname}}{{.Hostname}}{{else}}Unknown{{end}}</td><td><code>{{.MAC}}</code></td><td>{{.Expires}}</td></tr>
+          <tr><td><code>{{.Address}}</code></td><td>{{if .Hostname}}{{.Hostname}}{{else}}Unknown{{end}}</td><td><code>{{.MAC}}</code></td><td class="expires">{{if .Expires.IsZero}}Never{{else}}in {{duration (.Expires.Sub $.Now)}}<small>{{utc .Expires}}</small>{{end}}</td></tr>
         {{end}}
         </tbody>
       </table>
     </div>
     {{else}}
-    <p class="empty">No active leases.</p>
+    <p>No device has an active lease from this server.</p>
     {{end}}
   </section>
 </main>

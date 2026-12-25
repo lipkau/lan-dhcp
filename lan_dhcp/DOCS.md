@@ -60,9 +60,21 @@ Then connect a device and check it gets an address from the expected range.
 ## Leases
 
 In Home Assistant, select **Open Web UI** on the running app to see its serving interface and current IPv4 leases.
-The page requires Supervisor 2026.10.2 or later. It is available to administrators and shows expiry times in UTC.
-Select **Refresh** for the latest leases. If the page is unavailable after startup, check the app log and restart
-the app to reconnect it to Supervisor.
+The page requires Supervisor 2026.10.2 or later.
+It is available to administrators and shows clock times in UTC.
+Select **Refresh** for the latest leases.
+If the page is unavailable after startup, check the app log and restart the app to reconnect it to Supervisor.
+
+If a device has no network, look for its address, name or MAC address on the page:
+
+- **It is listed:** it got an address from this server, so look at its connection, the router or DNS next.
+- **It is missing:** reconnect it, select **Refresh**, then look for its MAC address in the app log.
+  If the log doesn't mention it, its request didn't reach this server.
+  Phones often use a private MAC address, which differs from the one on their label.
+  With `quiet-dhcp` in `dnsmasq.conf`, the log doesn't show requests.
+
+**Lease file last changed** moves when a device gets or renews an address, when a lease ends, and when the app starts.
+If it stays the same while you reconnect devices, the server is probably not handing out addresses.
 
 dnsmasq keeps its leases in the app's data folder. They survive restarts and updates; uninstalling the app deletes
 them.
