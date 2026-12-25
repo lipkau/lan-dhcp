@@ -68,6 +68,17 @@ if [ -z "$addresses" ]; then
 fi
 [ -n "$addresses" ] || die "interface $interface still has no IPv4 address after 5 minutes"
 
+# Two DHCP servers give devices conflicting addresses. This only warns: a router or a stray device
+# that answers must not be able to keep this server from starting.
+if ! others=$(/usr/local/bin/lan-dhcp-status dhcp-servers "$interface"); then
+    echo "lan-dhcp: WARNING: could not check for other DHCP servers"
+elif [ -z "$others" ]; then
+    echo "lan-dhcp: no other DHCP server answered on $interface"
+fi
+for other in $others; do
+    echo "lan-dhcp: WARNING: another DHCP server answers on this network: $other; turn one of them off"
+done
+
 # Merge lease seeds, for example the old DHCP server's leases at a cutover or a fresh export
 # at a failover. Expired leases are dropped first: dnsmasq prunes them on start anyway, and a
 # stale entry must not hide a seed entry for the same MAC or address. Then only complete seed

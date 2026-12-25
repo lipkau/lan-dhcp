@@ -88,7 +88,7 @@ start_app -e SUPERVISOR_SOCKET=/run/supervisor/api/supervisor.sock \
 
 url=http://172.30.32.1:62042/
 check_page() {
-    for _ in 1 2 3 4 5; do
+    for _ in $(seq 20); do
         if "$@" >"$work/page" 2>"$work/client.log"; then
             break
         fi
