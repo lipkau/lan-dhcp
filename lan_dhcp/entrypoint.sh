@@ -18,6 +18,10 @@ die() {
     exit 1
 }
 
+# As PID 1, the shell ignores a stop request unless it traps the signal. The trap runs only once the
+# current foreground command ends, so run a slow one in the background and `wait` for it.
+trap 'exit 0' TERM INT
+
 [ $# -eq 0 ] || die "takes no arguments; put dnsmasq options in $config"
 
 [ -f "$config" ] || die "$config is missing: mount the config directory at /config"
@@ -56,28 +60,19 @@ ipv4_addresses() {
 addresses=$(ipv4_addresses)
 if [ -z "$addresses" ]; then
     echo "lan-dhcp: interface $interface has no IPv4 address yet; waiting up to 5 minutes for one"
-    # As PID 1, the shell ignores a stop request unless it traps the signal.
-    trap 'exit 0' TERM INT
     waited=0
     while [ -z "$addresses" ] && [ "$waited" -lt 300 ]; do
         sleep 2
         waited=$((waited + 2))
         addresses=$(ipv4_addresses)
     done
-    trap - TERM INT
 fi
 [ -n "$addresses" ] || die "interface $interface still has no IPv4 address after 5 minutes"
 
 # Two DHCP servers give devices conflicting addresses. This only warns: a router or a stray device
 # that answers must not be able to keep this server from starting.
-if ! others=$(/usr/local/bin/lan-dhcp-status dhcp-servers "$interface"); then
-    echo "lan-dhcp: WARNING: could not check for other DHCP servers"
-elif [ -z "$others" ]; then
-    echo "lan-dhcp: no other DHCP server answered on $interface"
-fi
-for other in $others; do
-    echo "lan-dhcp: WARNING: another DHCP server answers on this network: $other; turn one of them off"
-done
+/usr/local/bin/lan-dhcp-status dhcp-servers "$interface" &
+wait $! || echo "lan-dhcp: WARNING: could not check for other DHCP servers"
 
 # Merge lease seeds, for example the old DHCP server's leases at a cutover or a fresh export
 # at a failover. Expired leases are dropped first: dnsmasq prunes them on start anyway, and a
