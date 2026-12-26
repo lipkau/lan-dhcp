@@ -49,8 +49,12 @@ func main() {
 		if err != nil {
 			log.Fatalf("LAN DHCP status: %v", err)
 		}
+		// The entrypoint can't capture this output: a stop request must be able to interrupt its wait.
+		if len(servers) == 0 {
+			fmt.Printf("lan-dhcp: no other DHCP server answered on %s\n", os.Args[2])
+		}
 		for _, server := range servers {
-			fmt.Println(server)
+			fmt.Printf("lan-dhcp: WARNING: another DHCP server answers on this network: %s; turn one of them off\n", server)
 		}
 		return
 	}
