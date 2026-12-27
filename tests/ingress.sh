@@ -105,6 +105,14 @@ check_page() {
 
 check_page docker run --rm --network "$server" --ip 172.30.32.2 --entrypoint wget \
     "$image" -q -T 2 -O - "$url"
+# The first check for other servers ends about five seconds after dnsmasq starts.
+for _ in $(seq 10); do
+    ! grep -Fq 'none answered' "$work/page" || break
+    sleep 1
+    check_page docker run --rm --network "$server" --ip 172.30.32.2 --entrypoint wget \
+        "$image" -q -T 2 -O - "$url"
+done
+grep -Fq 'none answered' "$work/page"
 docker rm -f "$server" >/dev/null
 
 # Before Supervisor introduced per-app sockets, the app used the same endpoints over TCP.

@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -44,6 +45,9 @@ func main() {
 		fmt.Println(port)
 		return
 	}
+	if len(os.Args) == 3 && os.Args[1] == "watch-servers" {
+		watchServers(os.Args[2], os.Stdout)
+	}
 	if len(os.Args) == 3 && os.Args[1] == "dhcp-servers" {
 		servers, err := discoverServers(os.Args[2])
 		if err != nil {
@@ -65,8 +69,10 @@ func main() {
 	if err != nil || !info.Mode().IsRegular() {
 		log.Fatal("LAN DHCP status: missing lease file descriptor")
 	}
+	var latestCheck atomic.Pointer[serverCheck]
+	go followChecks(os.Stdin, &latestCheck)
 	server := &http.Server{
-		Handler:           leaseHandler(os.Args[2], leases),
+		Handler:           leaseHandler(os.Args[2], leases, &latestCheck),
 		ReadHeaderTimeout: 5 * time.Second,
 		WriteTimeout:      10 * time.Second,
 		IdleTimeout:       30 * time.Second,
@@ -147,7 +153,7 @@ func formatDuration(d time.Duration) string {
 	}
 }
 
-func leaseHandler(iface string, file *os.File) http.Handler {
+func leaseHandler(iface string, file *os.File, latestCheck *atomic.Pointer[serverCheck]) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host, _, err := net.SplitHostPort(r.RemoteAddr)
 		if err != nil || host != supervisorIP {
@@ -180,8 +186,9 @@ func leaseHandler(iface string, file *os.File) http.Handler {
 		if err := statusPage.Execute(&page, struct {
 			Interface string
 			Now       time.Time
+			Check     *serverCheck // nil until the first check ends
 			leaseFile
-		}{iface, now, leases}); err != nil {
+		}{iface, now, latestCheck.Load(), leases}); err != nil {
 			log.Printf("LAN DHCP status: render leases: %v", err)
 			http.Error(w, "Could not display leases", http.StatusInternalServerError)
 			return

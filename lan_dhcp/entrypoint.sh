@@ -107,13 +107,22 @@ for seed in /config/dnsmasq.leases.seed "$data/dnsmasq.leases.seed"; do
     mv "$leases.merge" "$leases" || die "cannot replace lease file $leases"
 done
 
+# Another DHCP server can appear while this one runs, for example when a router update turns the
+# router's own server back on. Look for one every hour and log it, without the Supervisor credentials.
+watch_servers() {
+    exec env -i /usr/local/bin/lan-dhcp-status watch-servers "$interface"
+}
+
 # The web page is optional for DHCP, and the standalone NAS container has no Supervisor.
+# The page reads the watcher's results from the pipe.
 if [ -n "${SUPERVISOR_SOCKET:-}${SUPERVISOR_TOKEN:-}" ]; then
-    (
+    watch_servers | (
         port=$(/usr/local/bin/lan-dhcp-status ingress-port) || exit 1
         # Pass a read-only lease descriptor and strip the Supervisor credentials.
         exec env -i /sbin/su-exec lan-dhcp-status:lan-dhcp-status /usr/local/bin/lan-dhcp-status "$port" "$interface" 3<"$leases"
     ) &
+else
+    watch_servers >/dev/null &
 fi
 unset SUPERVISOR_SOCKET SUPERVISOR_TOKEN HASSIO_TOKEN
 
