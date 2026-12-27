@@ -187,7 +187,9 @@ if docker top "$server" -eo pid,args | grep -qF "watch-servers eth0"; then
 else
     docker top "$server" -eo pid,args >"$work/out"
 fi
-if grep -qE "WARNING: another DHCP server answers on this network: 172\.31\.250\.[0-9]+;" "$work/out" &&
+docker logs "$server" 2>&1 | grep -F "DHCPOFFER(eth0)" >>"$work/out" || true
+if grep -qF "$(docker exec "$server" cat /sys/class/net/eth0/address)" "$work/out" &&
+    grep -qE "WARNING: another DHCP server answers on this network: 172\.31\.250\.[0-9]+;" "$work/out" &&
     ! grep -qF "172.31.250.2;" "$work/out"; then
     pass "keeps looking for other DHCP servers and ignores its own answer"
 else
