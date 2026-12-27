@@ -60,6 +60,7 @@ It also refuses an interface that doesn't exist or is loopback.
 If the interface has no IPv4 address, the image waits up to five minutes for one, then exits with an error.
 It then broadcasts a DHCP discover and logs a warning for every other DHCP server that answers within five seconds.
 The warning doesn't stop it, and the check takes no lease.
+While dnsmasq serves, the image repeats the check every hour and logs each server that appears or disappears.
 dnsmasq starts as root to bind UDP port 67, then runs as `nobody`.
 It logs to the container output.
 The image works with a read-only root filesystem.

@@ -34,8 +34,8 @@ const (
 var dhcpMagicCookie = []byte{99, 130, 83, 99}
 
 // discoverServers broadcasts a DHCP discover on iface and returns every server that offers an
-// address. It never requests an offered address, so it takes no lease.
-func discoverServers(iface string) ([]netip.Addr, error) {
+// address within wait. It never requests an offered address, so it takes no lease.
+func discoverServers(iface string, wait time.Duration) ([]netip.Addr, error) {
 	link, err := net.InterfaceByName(iface)
 	if err != nil {
 		return nil, err
@@ -68,7 +68,7 @@ func discoverServers(iface string) ([]netip.Addr, error) {
 	var servers []netip.Addr
 	buffer := make([]byte, 1500)
 	start := time.Now()
-	for sent := 0; time.Since(start) < discoverWait; {
+	for sent := 0; time.Since(start) < wait; {
 		// The first message can get lost while a switch port is still coming up.
 		if sent < 2 && time.Since(start) >= time.Duration(sent)*discoverResend {
 			if err := syscall.Sendto(fd, message, 0, broadcast); err != nil {

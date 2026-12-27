@@ -66,7 +66,11 @@
     <p>Serving interface <code>{{.Interface}}</code></p>
     <p>Page loaded: {{utc .Now}}</p>
     <p>Lease file last changed: {{utc .Changed}}{{if not (.Changed.After .Now)}} ({{duration (.Now.Sub .Changed)}} ago){{end}}</p>
+    <p>Last check for other DHCP servers: {{with .Check}}{{if .Failed}}failed, see the app log{{else if .Servers}}{{len .Servers}} answered{{else}}none answered{{end}}, {{utc .Checked}}{{else}}no result yet{{end}}</p>
   </header>
+  {{with .Check}}{{if .Servers}}
+  <p class="warning">Another DHCP server answers on this network: {{range $i, $server := .Servers}}{{if $i}}, {{end}}<code>{{$server}}</code>{{end}}. Devices can get a conflicting address or lose their connection. Turn off that server, or stop this app.</p>
+  {{end}}{{end}}
   <section aria-labelledby="leases">
     <div class="section-head">
       <h2 id="leases">Active leases ({{len .Leases}})</h2>

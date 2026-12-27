@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -90,7 +91,7 @@ func TestLeasePageStates(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/", nil)
 			req.RemoteAddr = supervisorIP + ":1234"
 			res := httptest.NewRecorder()
-			leaseHandler("end0", file).ServeHTTP(res, req)
+			leaseHandler("end0", file, new(atomic.Pointer[serverCheck])).ServeHTTP(res, req)
 			body := res.Body.String()
 			for _, want := range tc.want {
 				if !strings.Contains(body, want) {
@@ -115,7 +116,7 @@ func TestLeasePage(t *testing.T) {
 	if _, err := leases.WriteString("0 02:00:00:00:00:01 192.0.2.100 <unsafe> *\n"); err != nil {
 		t.Fatal(err)
 	}
-	handler := leaseHandler("end0", leases)
+	handler := leaseHandler("end0", leases, new(atomic.Pointer[serverCheck]))
 	cases := []struct {
 		name   string
 		method string

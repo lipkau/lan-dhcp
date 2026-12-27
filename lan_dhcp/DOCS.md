@@ -57,8 +57,13 @@ Until the interface has an address, the log says that the app is waiting, and it
 
 The app also asks for other DHCP servers, which takes five seconds. If the log says
 `another DHCP server answers on this network`, turn off the server at that address, or stop this app. The app starts
-anyway, so that a stray device can't keep it from serving. It checks only when it starts, and can miss a server that is
-slow to answer or doesn't know this host.
+anyway, so that a stray device can't keep it from serving.
+
+While it serves, the app repeats this check every hour, because a router can turn its DHCP server back on after an update or a reset.
+The log says when another server appears and when it stops answering, and **Open Web UI** shows the latest result.
+The check can miss a server that is slow to answer or doesn't know this host.
+Your own server answers the check too, so the log shows this host's MAC address every hour.
+The check takes no lease.
 
 Then connect a device and check it gets an address from the expected range.
 
@@ -69,6 +74,8 @@ The page requires Supervisor 2026.10.2 or later.
 It is available to administrators and shows clock times in UTC.
 Select **Refresh** for the latest leases.
 If the page is unavailable after startup, check the app log and restart the app to reconnect it to Supervisor.
+
+If the page warns about another DHCP server, turn that server off first: it can give devices an address that is already in use.
 
 If a device has no network, look for its address, name or MAC address on the page:
 

@@ -181,6 +181,20 @@ if grep -qF "another DHCP server answers on this network: 172.31.250.2;" "$work/
 else
     fail "warns about another DHCP server, takes no lease from it, and starts"
 fi
+# The hourly check runs beside a dnsmasq that also answers it. Its first round starts at once.
+if docker top "$server" -eo pid,args | grep -qF "watch-servers eth0"; then
+    docker exec "$server" timeout 12 /usr/local/bin/lan-dhcp-status watch-servers eth0 >"$work/out" 2>&1 || true
+else
+    docker top "$server" -eo pid,args >"$work/out"
+fi
+docker logs "$server" 2>&1 | grep -F "DHCPOFFER(eth0)" >>"$work/out" || true
+if grep -qF "$(docker exec "$server" cat /sys/class/net/eth0/address)" "$work/out" &&
+    grep -qE "WARNING: another DHCP server answers on this network: 172\.31\.250\.[0-9]+;" "$work/out" &&
+    ! grep -qF "172.31.250.2;" "$work/out"; then
+    pass "keeps looking for other DHCP servers and ignores its own answer"
+else
+    fail "keeps looking for other DHCP servers and ignores its own answer"
+fi
 docker rm -f "$host" >/dev/null
 if [ -n "$profile" ]; then
     server_pid=$(docker inspect --format '{{.State.Pid}}' "$server")
