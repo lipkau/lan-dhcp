@@ -62,7 +62,7 @@ anyway, so that a stray device can't keep it from serving.
 While it serves, the app repeats this check every hour, because a router can turn its DHCP server back on after an update or a reset.
 The log says when another server appears and when it stops answering, and **Open Web UI** shows the latest result.
 The check can miss a server that is slow to answer or doesn't know this host.
-Your own server answers the check too, so with `log-dhcp` the log shows this host's MAC address every hour.
+Your own server answers the check too, so the log shows this host's MAC address every hour.
 The check takes no lease.
 
 Then connect a device and check it gets an address from the expected range.

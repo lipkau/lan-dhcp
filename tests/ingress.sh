@@ -105,8 +105,8 @@ check_page() {
 
 check_page docker run --rm --network "$server" --ip 172.30.32.2 --entrypoint wget \
     "$image" -q -T 2 -O - "$url"
-# The first check for other servers ends about five seconds after dnsmasq starts.
-for _ in $(seq 10); do
+# The first check for other servers ends about ten seconds after dnsmasq starts.
+for _ in $(seq 20); do
     ! grep -Fq 'none answered' "$work/page" || break
     sleep 1
     check_page docker run --rm --network "$server" --ip 172.30.32.2 --entrypoint wget \

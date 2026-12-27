@@ -49,7 +49,7 @@ func main() {
 		watchServers(os.Args[2], os.Stdout)
 	}
 	if len(os.Args) == 3 && os.Args[1] == "dhcp-servers" {
-		servers, err := discoverServers(os.Args[2])
+		servers, err := discoverServers(os.Args[2], discoverWait)
 		if err != nil {
 			log.Fatalf("LAN DHCP status: %v", err)
 		}

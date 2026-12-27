@@ -183,7 +183,7 @@ else
 fi
 # The hourly check runs beside a dnsmasq that also answers it. Its first round starts at once.
 if docker top "$server" -eo pid,args | grep -qF "watch-servers eth0"; then
-    docker exec "$server" timeout 7 /usr/local/bin/lan-dhcp-status watch-servers eth0 >"$work/out" 2>&1 || true
+    docker exec "$server" timeout 12 /usr/local/bin/lan-dhcp-status watch-servers eth0 >"$work/out" 2>&1 || true
 else
     docker top "$server" -eo pid,args >"$work/out"
 fi

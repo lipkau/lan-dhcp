@@ -13,7 +13,12 @@ import (
 	"time"
 )
 
-const watchInterval = time.Hour
+const (
+	watchInterval = time.Hour
+	// A dnsmasq that is still pinging an address for another device answers only after a second ping,
+	// too late for discoverWait. Nothing waits for this check, so it can take longer.
+	watchWait = 10 * time.Second
+)
 
 // serverCheck is one check for other DHCP servers. The watcher sends it to the lease page as JSON.
 type serverCheck struct {
@@ -32,7 +37,7 @@ func watchServers(iface string, reports io.Writer) {
 
 	var last serverCheck
 	for ; ; time.Sleep(watchInterval) {
-		found, err := discoverServers(iface)
+		found, err := discoverServers(iface, watchWait)
 		var own []net.Addr
 		if err == nil {
 			own, err = net.InterfaceAddrs()
