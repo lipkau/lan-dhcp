@@ -103,9 +103,10 @@ mkdir -p "$work/data"
 chmod 777 "$work/data"
 # A live lease that the seed must not override (tests/config/dnsmasq.leases.seed also lists
 # 172.31.250.121 for another MAC and an expired entry), and an expired lease on the address the
-# seed gives 00:00:5e:00:53:01, which must not block that entry.
+# seed gives 00:00:5e:00:53:01, which must not block that entry. The last line is cut short, as after
+# a power cut, and must not garble the seed entries added below it.
 # Let the container create the fixture as root, like the app creates a real lease file.
-printf '4102444800 00:00:5e:00:53:02 172.31.250.121 existing *\n1000 00:00:5e:00:53:05 172.31.250.120 stale *\n' |
+printf '4102444800 00:00:5e:00:53:02 172.31.250.121 existing *\n1000 00:00:5e:00:53:05 172.31.250.120 stale *\n4102444800 00:00:5e:00:53:06 172.31.250.127 cut' |
     docker run --rm -i --mount "type=bind,src=$work/data,dst=/data" --entrypoint tee \
         "$image" /data/dnsmasq.leases >/dev/null
 set --
@@ -146,11 +147,28 @@ fi
 docker exec "$server" cat /data/dnsmasq.leases >"$work/out" 2>&1 || true
 if grep -q "02:00:00:00:00:02" "$work/out"; then pass "writes the lease file"; else fail "writes the lease file"; fi
 if grep -q "00:00:5e:00:53:01 172.31.250.120" "$work/out" && grep -q "00:00:5e:00:53:02 172.31.250.121" "$work/out" &&
-    ! grep -qE "00:00:5e:00:53:0[345]" "$work/out" &&
-    docker logs "$server" 2>&1 | grep -q "merged 1 leases from /config/dnsmasq.leases.seed, dropped 1 expired"; then
+    ! grep -qE "00:00:5e:00:53:0[3456]" "$work/out" &&
+    docker logs "$server" 2>&1 | grep -q "merged 4 leases from /config/dnsmasq.leases.seed, dropped 1 expired"; then
     pass "drops expired leases and merges only new, unexpired seed leases"
 else
     fail "drops expired leases and merges only new, unexpired seed leases"
+fi
+# dnsmasq has rewritten the file for the clients above, so these are the leases it holds.
+if grep -qF "4102444800 00:00:5e:00:53:0a 172.31.250.123 uppercase-mac *" "$work/out" &&
+    grep -qF "4102444800 00:00:5e:00:53:0b 172.31.250.124 no-client-id *" "$work/out" &&
+    grep -qF "0 00:00:5e:00:53:0c 172.31.250.125 never-expires *" "$work/out"; then
+    pass "keeps seed leases with an uppercase MAC, no client ID or no expiry"
+else
+    fail "keeps seed leases with an uppercase MAC, no client ID or no expiry"
+fi
+docker logs "$server" >"$work/out" 2>&1
+if grep -q "skipped line 2 of .*: another MAC address already has a lease for 172\.31\.250\.121" "$work/out" &&
+    grep -q "skipped line 7 of .*: expected 3 to 5 fields, found 7" "$work/out" &&
+    grep -q "dropped 1 incomplete lines from the lease file" "$work/out" &&
+    grep -q "WARNING: skipped 2 lines of /config/dnsmasq.leases.seed" "$work/out"; then
+    pass "reports the seed and lease lines it skips"
+else
+    fail "reports the seed and lease lines it skips"
 fi
 if docker top "$server" -eo pid,uid,args >"$work/out" 2>&1 &&
     grep -Eq '^[[:space:]]*[0-9]+[[:space:]]+65534[[:space:]]+dnsmasq ' "$work/out"; then
