@@ -72,18 +72,36 @@ wait_for_log() {
     done
     return 1
 }
-start_without_address() {
+# Start $server in the network namespace of $host.
+start_on_host() {
     set --
     if [ -n "$profile" ]; then set -- --security-opt "apparmor=$profile" --security-opt seccomp=unconfined; fi
     docker run -d --name "$server" --network "container:$host" --cap-add NET_ADMIN --cap-add NET_RAW --read-only \
         "$@" --mount "$config" --tmpfs /data:mode=755 -e LAN_INTERFACE=eth0 "$image" >/dev/null
+}
+start_without_address() {
+    start_on_host
     wait_for_log "waiting up to 5 minutes"
+}
+wait_for_server_check() {
+    for _ in $(seq 20); do
+        ! docker top "$server" -eo pid,args 2>/dev/null | grep -qF "dhcp-servers eth0" || return 0
+        sleep 0.2
+    done
+    return 1
+}
+# Docker kills a container that ignores the stop request, which gives exit code 137.
+stops_cleanly() {
+    docker stop "$server" >/dev/null
+    docker logs "$server" >"$work/out" 2>&1
+    code=$(docker inspect --format '{{.State.ExitCode}}' "$server")
+    echo "exit code $code" >>"$work/out"
+    [ "$code" = 0 ]
 }
 docker run -d --name "$host" --network "$network" --ip 172.31.250.3 --cap-add NET_ADMIN --entrypoint sleep \
     "$image" 300 >/dev/null
 docker exec "$host" ip addr flush dev eth0
-if start_without_address && docker stop "$server" >/dev/null &&
-    [ "$(docker inspect --format '{{.State.ExitCode}}' "$server")" = 0 ]; then
+if start_without_address && stops_cleanly; then
     pass "stops cleanly while it waits for an address"
 else
     fail "stops cleanly while it waits for an address"
@@ -94,6 +112,14 @@ if start_without_address && docker exec "$host" ip addr add 172.31.250.3/24 dev 
     pass "starts once the interface has an address"
 else
     fail "starts once the interface has an address"
+fi
+if stops_cleanly; then pass "stops cleanly while it serves"; else fail "stops cleanly while it serves"; fi
+docker rm -f "$server" >/dev/null
+start_on_host
+if wait_for_server_check && stops_cleanly && ! grep -qF "serving eth0" "$work/out"; then
+    pass "stops cleanly while it checks for other DHCP servers"
+else
+    fail "stops cleanly while it checks for other DHCP servers"
 fi
 docker rm -f "$server" "$host" >/dev/null
 
